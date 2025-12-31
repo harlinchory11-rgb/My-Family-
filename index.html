@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wǒ de Jiātíng (我的家庭) - Modul Interaktif</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Poppins:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f0fdf4; /* Green-50 */
+        }
+        .hanzi {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        .card-flip {
+            perspective: 1000px;
+        }
+        .card-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .card-flip:hover .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Data ---
+        const vocabData = [
+            { id: 1, indo: "Ayah", pinyin: "Bàba", hanzi: "爸爸", icon: "👨" },
+            { id: 2, indo: "Ibu", pinyin: "Māma", hanzi: "妈妈", icon: "👩" },
+            { id: 3, indo: "Kakak Laki-laki", pinyin: "Gēge", hanzi: "哥哥", icon: "👦" },
+            { id: 4, indo: "Kakak Perempuan", pinyin: "Jiějie", hanzi: "姐姐", icon: "👧" },
+            { id: 5, indo: "Adik Laki-laki", pinyin: "Dìdi", hanzi: "弟弟", icon: "👶" },
+            { id: 6, indo: "Adik Perempuan", pinyin: "Mèimei", hanzi: "妹妹", icon: "👧" },
+            { id: 7, indo: "Kakek (dari Ayah)", pinyin: "Yéye", hanzi: "爷爷", icon: "👴" },
+            { id: 8, indo: "Nenek (dari Ayah)", pinyin: "Nǎinai", hanzi: "奶奶", icon: "👵" },
+        ];
+
+        const quizData = [
+            {
+                question: "Apa bahasa Mandarin dari 'Ayah'?",
+                options: ["Māma (妈妈)", "Bàba (爸爸)", "Gēge (哥哥)", "Yéye (爷爷)"],
+                correct: 1
+            },
+            {
+                question: "Hanzi untuk 'Kakak Perempuan' adalah...",
+                options: ["弟弟", "妹妹", "姐姐", "哥哥"],
+                correct: 2
+            },
+            {
+                question: "Lengkapi kalimat: Wǒ ___ bàba. (Saya sayang ayah)",
+                options: ["ài (爱)", "shì (是)", "yǒu (有)", "bù (不)"],
+                correct: 0
+            },
+            {
+                question: "Siapakah 'Dìdi' itu?",
+                options: ["Kakak Laki-laki", "Adik Perempuan", "Kakak Perempuan", "Adik Laki-laki"],
+                correct: 3
+            },
+            {
+                question: "Wǒ jiā ___ sān kǒu rén. (Keluargaku ada 3 orang)",
+                options: ["ài (爱)", "yǒu (有)", "de (的)", "shì (是)"],
+                correct: 1
+            }
+        ];
+
+        const investigationScenarios = [
+            { title: "Wawancara Jumlah", task: "Tanya temanmu: 'Keluargamu ada berapa orang?' (Nǐ jiā yǒu jǐ kǒu rén?)", hint: "Jawab: Wǒ jiā yǒu... kǒu rén." },
+            { title: "Tanya Siapa", task: "Tunjuk foto/gambar temanmu dan tanya: 'Dia siapa?' (Tā shì shéi?)", hint: "Jawab: Tā shì wǒ de..." },
+            { title: "Tanya Punya/Tidak", task: "Tanya temanmu: 'Apakah kamu punya Kakak Laki-laki?' (Nǐ yǒu gēge ma?)", hint: "Jawab: Yǒu (Punya) / Méiyǒu (Tidak punya)." }
+        ];
+
+        // --- Components ---
+
+        const TabButton = ({ active, label, onClick, icon }) => (
+            <button 
+                onClick={onClick}
+                className={`flex items-center gap-2 px-4 py-3 font-semibold transition-all duration-200 ${active ? 'bg-red-600 text-white shadow-lg transform -translate-y-1' : 'bg-white text-gray-600 hover:bg-red-50'}`}
+            >
+                {icon}
+                <span className="hidden md:inline">{label}</span>
+            </button>
+        );
+
+        // 1. Ice Breaking Component
+        const IceBreaking = () => {
+            const [revealed, setRevealed] = useState(false);
+            
+            return (
+                <div className="p-6 text-center animate-fade-in">
+                    <h2 className="text-2xl font-bold text-red-800 mb-4">🧊 Tebak Emoji Keluarga!</h2>
+                    <p className="mb-6 text-gray-600">Tebak anggota keluarga berdasarkan kombinasi emoji ini.</p>
+                    
+                    <div className="bg-white p-8 rounded-xl shadow-md max-w-lg mx-auto border-2 border-red-100">
+                        <div className="text-6xl mb-4 flex justify-center items-center gap-4">
+                            <span>👴</span> <span>+</span> <span>👓</span> <span>=</span> <span className="text-red-600 font-bold">?</span>
+                        </div>
+                        
+                        {revealed ? (
+                            <div className="mt-6 bg-yellow-100 p-4 rounded-lg">
+                                <h3 className="text-3xl font-bold text-red-600 hanzi">爷爷 (Yéye)</h3>
+                                <p className="text-xl text-gray-800">Kakek!</p>
+                            </div>
+                        ) : (
+                            <button 
+                                onClick={() => setRevealed(true)}
+                                className="mt-4 px-6 py-2 bg-red-600 text-white rounded-full hover:bg-red-700 transition"
+                            >
+                                Buka Jawaban
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="mt-8 text-sm text-gray-500">
+                        <p>Tips Guru: Ajak siswa menebak dalam Bahasa Indonesia dulu, lalu beri bocoran nada pinyin-nya!</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Materi Component
+        const Materi = () => (
+            <div className="p-6">
+                <h2 className="text-2xl font-bold text-red-800 mb-6 text-center">📚 Kosakata Keluarga (Jiātíng)</h2>
+                
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {vocabData.map((item) => (
+                        <div key={item.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition duration-300 border border-red-100 group cursor-pointer relative h-48">
+                            <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center group-hover:opacity-10 transition-opacity">
+                                <span className="text-4xl mb-2">{item.icon}</span>
+                                <h3 className="font-bold text-gray-800">{item.indo}</h3>
+                                <p className="text-xs text-gray-400 mt-2">(Arahkan kursor/klik)</p>
+                            </div>
+                            <div className="absolute inset-0 bg-red-600 flex flex-col items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                                <h3 className="text-3xl font-bold mb-1 hanzi">{item.hanzi}</h3>
+                                <p className="text-xl font-semibold">{item.pinyin}</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="mt-8 bg-blue-50 p-6 rounded-lg border-l-4 border-blue-500">
+                    <h3 className="font-bold text-blue-800 text-lg mb-2">💡 Tata Bahasa: Kepemilikan (的 - de)</h3>
+                    <p className="text-gray-700 mb-2">Rumus: <strong>Subjek + de + Anggota Keluarga</strong></p>
+                    <ul className="list-disc list-inside text-gray-600 ml-4">
+                        <li>Wǒ de bàba (Ayah saya)</li>
+                        <li>Nǐ de māma (Ibu kamu)</li>
+                        <li>Tā de gēge (Kakak laki-laki dia)</li>
+                    </ul>
+                </div>
+            </div>
+        );
+
+        // 3. Investigasi Component
+        const Investigasi = () => {
+            const [currentScenario, setCurrentScenario] = useState(0);
+
+            const nextScenario = () => {
+                setCurrentScenario((prev) => (prev + 1) % investigationScenarios.length);
+            };
+
+            return (
+                <div className="p-6 max-w-2xl mx-auto">
+                    <h2 className="text-2xl font-bold text-red-800 mb-2 text-center">🕵️ Investigasi: Detektif Keluarga</h2>
+                    <p className="text-center text-gray-600 mb-8">Cari pasangan dan praktikkan percakapan berikut!</p>
+
+                    <div className="bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-orange-200">
+                        <div className="bg-orange-100 p-4 border-b border-orange-200 flex justify-between items-center">
+                            <h3 className="font-bold text-orange-800">Misi #{currentScenario + 1}</h3>
+                            <button onClick={nextScenario} className="text-sm bg-white px-3 py-1 rounded text-orange-600 hover:bg-orange-50 font-bold">
+                                Ganti Misi ➡️
+                            </button>
+                        </div>
+                        <div className="p-8 text-center">
+                            <h4 className="text-2xl font-bold text-gray-800 mb-4">{investigationScenarios[currentScenario].title}</h4>
+                            <div className="bg-gray-50 p-4 rounded-lg mb-4">
+                                <p className="text-lg font-medium text-blue-600 mb-2">🗣️ Tugas:</p>
+                                <p className="text-gray-700">{investigationScenarios[currentScenario].task}</p>
+                            </div>
+                            <div className="text-sm text-gray-500 italic">
+                                💡 Bantuan: {investigationScenarios[currentScenario].hint}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. Uji Pemahaman Component
+        const UjiPemahaman = () => {
+            const [currentQ, setCurrentQ] = useState(0);
+            const [score, setScore] = useState(0);
+            const [showResult, setShowResult] = useState(false);
+            const [selectedOption, setSelectedOption] = useState(null);
+
+            const handleAnswer = (index) => {
+                setSelectedOption(index);
+                if (index === quizData[currentQ].correct) {
+                    setScore(score + 1);
+                }
+                
+                setTimeout(() => {
+                    if (currentQ < quizData.length - 1) {
+                        setCurrentQ(currentQ + 1);
+                        setSelectedOption(null);
+                    } else {
+                        setShowResult(true);
+                    }
+                }, 1000);
+            };
+
+            const resetQuiz = () => {
+                setCurrentQ(0);
+                setScore(0);
+                setShowResult(false);
+                setSelectedOption(null);
+            };
+
+            return (
+                <div className="p-6 max-w-2xl mx-auto">
+                    <h2 className="text-2xl font-bold text-red-800 mb-6 text-center">📝 Kuis Kilat</h2>
+
+                    {showResult ? (
+                        <div className="bg-white p-8 rounded-xl shadow-lg text-center animate-bounce-in">
+                            <div className="text-6xl mb-4">🏆</div>
+                            <h3 className="text-2xl font-bold mb-2">Skor Kamu:</h3>
+                            <p className="text-5xl font-bold text-red-600 mb-6">{score} / {quizData.length}</p>
+                            <p className="text-gray-600 mb-6">
+                                {score === quizData.length ? "Hěn bàng! (Hebat!) 🎉" : "Jiāyóu! (Semangat!) 💪"}
+                            </p>
+                            <button onClick={resetQuiz} className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700">
+                                Coba Lagi
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="bg-white p-6 rounded-xl shadow-md">
+                            <div className="mb-4 flex justify-between text-sm text-gray-500">
+                                <span>Soal {currentQ + 1} dari {quizData.length}</span>
+                                <span>Skor sementara: {score}</span>
+                            </div>
+                            <h3 className="text-xl font-bold text-gray-800 mb-6">{quizData[currentQ].question}</h3>
+                            <div className="space-y-3">
+                                {quizData[currentQ].options.map((option, index) => (
+                                    <button
+                                        key={index}
+                                        onClick={() => handleAnswer(index)}
+                                        disabled={selectedOption !== null}
+                                        className={`w-full p-4 text-left rounded-lg border transition-all ${
+                                            selectedOption !== null 
+                                                ? index === quizData[currentQ].correct 
+                                                    ? 'bg-green-100 border-green-500 text-green-800'
+                                                    : index === selectedOption 
+                                                        ? 'bg-red-100 border-red-500 text-red-800'
+                                                        : 'bg-gray-50 border-gray-200 opacity-50'
+                                                : 'bg-white border-gray-200 hover:bg-red-50 hover:border-red-300'
+                                        }`}
+                                    >
+                                        {option}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        // 5. Refleksi Component
+        const Refleksi = () => (
+            <div className="p-6 max-w-3xl mx-auto">
+                 <h2 className="text-2xl font-bold text-red-800 mb-6 text-center">💭 Refleksi Diri</h2>
+                 
+                 <div className="bg-white p-6 rounded-xl shadow-md mb-6">
+                    <h3 className="font-bold text-lg mb-4">Renungan Hari Ini:</h3>
+                    <p className="text-gray-600 mb-4">
+                        "Keluarga adalah harta yang paling berharga. Mengetahui cara memanggil mereka dengan bahasa Mandarin adalah langkah kecil untuk menghormati budaya dan belajar komunikasi baru."
+                    </p>
+                 </div>
+
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+                        <h4 className="font-bold text-yellow-800 mb-2">🤔 Apa yang sulit?</h4>
+                        <textarea className="w-full h-24 p-2 rounded border border-yellow-300 bg-white" placeholder="Contoh: Saya masih bingung membedakan nada Māma dan Mǎ..."></textarea>
+                    </div>
+                    <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                        <h4 className="font-bold text-green-800 mb-2">😃 Apa yang seru?</h4>
+                        <textarea className="w-full h-24 p-2 rounded border border-green-300 bg-white" placeholder="Contoh: Saya suka permainan tebak emoji..."></textarea>
+                    </div>
+                 </div>
+                 <p className="text-center text-sm text-gray-400 mt-4">*Diskusikan jawaban ini dengan teman sebangkumu.</p>
+            </div>
+        );
+
+        // 6. Asesmen Component
+        const Asesmen = () => (
+            <div className="p-6">
+                <h2 className="text-2xl font-bold text-red-800 mb-6 text-center">📹 Proyek Akhir: Vlog Keluarga</h2>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Instruksi */}
+                    <div className="bg-white p-6 rounded-xl shadow-md">
+                        <h3 className="font-bold text-xl mb-4 text-gray-800">📋 Instruksi Tugas</h3>
+                        <ul className="space-y-3 text-gray-600 list-decimal list-inside">
+                            <li>Siapkan <strong>3 foto</strong> anggota keluargamu (boleh foto asli atau gambar ilustrasi).</li>
+                            <li>Buat video singkat (Reels/TikTok/Video biasa) durasi maksimal <strong>1 menit</strong>.</li>
+                            <li>Tunjukkan foto tersebut dan perkenalkan dalam Bahasa Mandarin.</li>
+                            <li><strong>Wajib menggunakan kalimat:</strong>
+                                <ul className="ml-6 mt-1 list-disc text-sm text-red-600 font-medium">
+                                    <li>"Zhè shì wǒ de..." (Ini adalah ... saya)</li>
+                                    <li>"Tā jiào..." (Dia bernama...)</li>
+                                    <li>"Wǒ ài wǒ de jiā" (Saya sayang keluarga saya)</li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+
+                    {/* Rubrik */}
+                    <div className="bg-white p-6 rounded-xl shadow-md border-t-4 border-red-500">
+                        <h3 className="font-bold text-xl mb-4 text-gray-800">📊 Rubrik Penilaian</h3>
+                        <div className="space-y-4">
+                            <div>
+                                <div className="flex justify-between mb-1">
+                                    <span className="font-semibold text-sm">Pelafalan (Pronunciation)</span>
+                                    <span className="text-sm text-gray-500">40 Poin</span>
+                                </div>
+                                <div className="w-full bg-gray-200 rounded-full h-2">
+                                    <div className="bg-red-500 h-2 rounded-full" style={{width: '40%'}}></div>
+                                </div>
+                                <p className="text-xs text-gray-400 mt-1">Nada (tones) jelas dan benar.</p>
+                            </div>
+                            
+                            <div>
+                                <div className="flex justify-between mb-1">
+                                    <span className="font-semibold text-sm">Kelancaran (Fluency)</span>
+                                    <span className="text-sm text-gray-500">30 Poin</span>
+                                </div>
+                                <div className="w-full bg-gray-200 rounded-full h-2">
+                                    <div className="bg-blue-500 h-2 rounded-full" style={{width: '30%'}}></div>
+                                </div>
+                                <p className="text-xs text-gray-400 mt-1">Tidak terbata-bata, percaya diri.</p>
+                            </div>
+
+                            <div>
+                                <div className="flex justify-between mb-1">
+                                    <span className="font-semibold text-sm">Kreativitas & Visual</span>
+                                    <span className="text-sm text-gray-500">30 Poin</span>
+                                </div>
+                                <div className="w-full bg-gray-200 rounded-full h-2">
+                                    <div className="bg-yellow-500 h-2 rounded-full" style={{width: '30%'}}></div>
+                                </div>
+                                <p className="text-xs text-gray-400 mt-1">Edit video menarik dan foto jelas.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // --- Main App ---
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('icebreaking');
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'icebreaking': return <IceBreaking />;
+                    case 'materi': return <Materi />;
+                    case 'investigasi': return <Investigasi />;
+                    case 'uji': return <UjiPemahaman />;
+                    case 'refleksi': return <Refleksi />;
+                    case 'asesmen': return <Asesmen />;
+                    default: return <IceBreaking />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col max-w-5xl mx-auto bg-gray-50 shadow-2xl min-h-screen">
+                    {/* Header */}
+                    <header className="bg-red-700 text-white p-6 shadow-lg">
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <h1 className="text-3xl font-bold font-serif tracking-wide">我的家庭 (Wǒ de Jiātíng)</h1>
+                                <p className="text-red-100 mt-1 text-sm">Modul Interaktif Bahasa Mandarin Kelas 7-8</p>
+                            </div>
+                            <div className="text-4xl">🏠</div>
+                        </div>
+                    </header>
+
+                    {/* Navigation */}
+                    <nav className="flex flex-wrap bg-white border-b border-gray-200">
+                        <TabButton 
+                            active={activeTab === 'icebreaking'} 
+                            onClick={() => setActiveTab('icebreaking')} 
+                            label="Ice Breaking" 
+                            icon={<span>❄️</span>}
+                        />
+                        <TabButton 
+                            active={activeTab === 'materi'} 
+                            onClick={() => setActiveTab('materi')} 
+                            label="Materi" 
+                            icon={<span>📖</span>}
+                        />
+                        <TabButton 
+                            active={activeTab === 'investigasi'} 
+                            onClick={() => setActiveTab('investigasi')} 
+                            label="Investigasi" 
+                            icon={<span>🕵️</span>}
+                        />
+                        <TabButton 
+                            active={activeTab === 'uji'} 
+                            onClick={() => setActiveTab('uji')} 
+                            label="Kuis" 
+                            icon={<span>📝</span>}
+                        />
+                        <TabButton 
+                            active={activeTab === 'refleksi'} 
+                            onClick={() => setActiveTab('refleksi')} 
+                            label="Refleksi" 
+                            icon={<span>💭</span>}
+                        />
+                        <TabButton 
+                            active={activeTab === 'asesmen'} 
+                            onClick={() => setActiveTab('asesmen')} 
+                            label="Asesmen" 
+                            icon={<span>🎯</span>}
+                        />
+                    </nav>
+
+                    {/* Content Area */}
+                    <main className="flex-grow bg-white">
+                        {renderContent()}
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="bg-gray-800 text-gray-400 p-4 text-center text-xs">
+                        <p>© 2025 Mandarin Class Module. Dibuat untuk Guru Hebat.</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
